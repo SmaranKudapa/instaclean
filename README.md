@@ -33,7 +33,7 @@ You need Safari and the free [Userscripts](https://apps.apple.com/app/userscript
 
 **No ⚙️ button means the script isn't running.** Check these in order:
 
-- **Are you in a Home Screen web app?** Extensions don't run there. Test in a normal Safari tab first (see the Home Screen section below).
+- **Are you in a Home Screen web app?** Extensions don't run there. Test in a normal Safari tab first (see the Home Screen section below). A web app also keeps its own separate login, which is why it can act like a fresh install ("Save login info?" and so on). Delete the icon and add it again with *Open as Web App* off, or use the Shortcuts method.
 - **Permission for instagram.com:** on instagram.com, tap the ᴀA / puzzle icon › Userscripts › **Always Allow on This Website**, then reload.
 - **Is the script installed and on?** Open the Userscripts app and look for *Instaclean*. If it's missing, the install prompt never appeared, usually because Userscripts wasn't allowed on raw.githubusercontent.com. Allow it and redo step 3.
 - **Extension on at all?** Settings › Apps › Safari › Extensions › Userscripts.
