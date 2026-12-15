@@ -14,7 +14,7 @@ NAV = '''<nav><div class="tabbar">
   <div><a href="/direct/inbox/" id="nav-dm"><svg aria-label="Messages"></svg></a></div>
 </div></nav>'''
 
-HOME = f'''<!doctype html><html><head></head><body><main>
+HOME = f'''<!doctype html><html><head><meta name="apple-itunes-app" content="app-id=389801252"></head><body><main>
 <div id="tray-wrap"><ul id="tray">
   <li><button aria-label="Your story">me</button></li>
   <li><a href="/stories/alice/" aria-label="Story by alice, not seen">alice</a></li>
@@ -80,6 +80,7 @@ with sync_playwright() as p:
     check("home: suggested reel tile hidden", hidden(page, "#sug-reel"))
     check("home: caption hashtag visible", not hidden(page, "#caption-tag"))
     check("home: stories visible by default", not hidden(page, "#tray"))
+    check("home: app banner meta removed", page.evaluate("document.querySelectorAll('meta[name=apple-itunes-app]').length") == 0)
     check("home: gear exists", page.locator("#instaclean-gear").is_visible())
 
     # Toggle stories off via panel

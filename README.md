@@ -11,6 +11,7 @@ It runs in Safari on iPhone (no Mac, no sideloading, no developer account) and i
 | **Hides Reels** | The Reels tab, Reels in your home feed, suggested Reels rows, the Reels tab on profiles. Opening a Reel link sends you back home instead. |
 | **Accounts-only search** | Search still finds people. Hashtag, place and keyword results (which lead to Reels grids) are hidden. |
 | **Hides the Explore grid** | The search bar stays; the endless grid under it goes away. |
+| **No "Open in app" banner** | Removes Safari's "Open in the Instagram app" banner at the top of the page. |
 | **Stories switch** | Turn the Stories row, highlights and story links on or off whenever you want. |
 
 Everything can be switched on or off from the ⚙️ button Instaclean adds to the page.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Instaclean
 // @namespace    https://github.com/SmaranKudapa/Instaclean
-// @version      1.0.0
+// @version      1.0.1
 // @description  Instagram without Reels. Keeps your feed, DMs, profiles and account search. Stories and Explore can be switched on or off.
 // @author       Smaran Kudapa
 // @license      MIT
@@ -23,7 +23,7 @@
   if (window.__instaclean) return;
   window.__instaclean = true;
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.0.1";
   const REPO_URL = "https://github.com/SmaranKudapa/Instaclean";
   const STORAGE_KEY = "instaclean:settings";
 
@@ -651,6 +651,25 @@ html[data-ic-reels="on"] a[href^="/reels/"] {
     applySettingsToRoot();
     injectStyle();
   });
+
+  // Safari's "Open in the Instagram app" banner comes from this meta tag.
+  // Removing it as early as possible stops Safari from showing the banner.
+  function removeAppBanner() {
+    document
+      .querySelectorAll('meta[name="apple-itunes-app"], meta[property="apple-itunes-app"]')
+      .forEach((m) => m.remove());
+  }
+  removeAppBanner();
+  const bannerObserver = new MutationObserver(removeAppBanner);
+  bannerObserver.observe(document, { childList: true, subtree: true });
+  document.addEventListener(
+    "DOMContentLoaded",
+    () => {
+      removeAppBanner();
+      bannerObserver.disconnect();
+    },
+    { once: true }
+  );
   checkLocation();
 
   window.addEventListener("click", onClickCapture, true);
