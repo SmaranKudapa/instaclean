@@ -27,7 +27,7 @@ You need Safari and the free [Userscripts](https://apps.apple.com/app/userscript
 3. **Install Instaclean:** in Safari, open
    `https://raw.githubusercontent.com/SmaranKudapa/Instaclean/main/instaclean.user.js`
    Tap the extensions button in the address bar (the puzzle piece or ᴀA icon) › **Userscripts**. If Safari asks for permission, tap **Always Allow on This Website**. Then tap **Install**.
-4. **Check it installed:** open the Userscripts app. *Instaclean* should be in the list and switched on.
+4. **Check it installed:** on any page in Safari, tap the extensions button › **Userscripts**. *Instaclean* should be in the script list and switched on (the folder button there shows all your installed scripts).
 5. **Open instagram.com in a normal Safari tab** and log in. Reels should be gone, and a ⚙️ button appears in the bottom right corner. If Safari asks whether Userscripts can access instagram.com, tap **Always Allow on This Website**, then reload.
 
 ### Not working?
@@ -36,7 +36,7 @@ You need Safari and the free [Userscripts](https://apps.apple.com/app/userscript
 
 - **Are you in a Home Screen web app?** Extensions don't run there. Test in a normal Safari tab first (see the Home Screen section below). A web app also keeps its own separate login, which is why it can act like a fresh install ("Save login info?" and so on). Delete the icon and add it again with *Open as Web App* off, or use the Shortcuts method.
 - **Permission for instagram.com:** on instagram.com, tap the ᴀA / puzzle icon › Userscripts › **Always Allow on This Website**, then reload.
-- **Is the script installed and on?** Open the Userscripts app and look for *Instaclean*. If it's missing, the install prompt never appeared, usually because Userscripts wasn't allowed on raw.githubusercontent.com. Allow it and redo step 3.
+- **Is the script installed and on?** On instagram.com, tap the extensions button › Userscripts and look for *Instaclean* in the list. If it's missing, the install prompt never appeared, usually because Userscripts wasn't allowed on raw.githubusercontent.com. Allow it and redo step 3.
 - **Extension on at all?** Settings › Apps › Safari › Extensions › Userscripts.
 - **Private Browsing?** Extensions are off in private tabs unless you turn on *Allow in Private Browsing* for Userscripts (same Settings page). In a private tab your Instaclean settings and Instagram login reset when you close it, so a normal tab works better.
 
@@ -68,7 +68,10 @@ Hid the ⚙️ button and want it back? Go to **instagram.com/#instaclean**.
 
 ## Updates
 
-The script checks this repo for new versions. In Userscripts, updates are applied when you tap *Check for updates* in the app (or automatically, depending on its settings). Instagram changes its website often, so updating occasionally keeps Instaclean working.
+Instagram changes its website often, so update Instaclean now and then.
+
+- **iPhone (Userscripts):** updates are manual. In Safari, tap the extensions button › **Userscripts**, then tap the **Update** button (circular arrows) at the top of the popup and update Instaclean. Or just open the raw script link again and tap **Install** to replace your copy. Reload instagram.com afterward.
+- **Tampermonkey / Violentmonkey:** they check this repo for new versions automatically.
 
 ## Privacy
 
