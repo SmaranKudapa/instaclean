@@ -22,12 +22,21 @@ Defaults: Reels hidden, Explore grid hidden, accounts-only search on, Stories sh
 You need Safari and the free [Userscripts](https://apps.apple.com/app/userscripts/id1463298887) app (open source, by quoid).
 
 1. **Install Userscripts** from the App Store and open it once. When it asks for a scripts folder, pick or create any folder (for example *On My iPhone › Userscripts*).
-2. **Turn on the extension:** Settings › Apps › Safari › Extensions › Userscripts → on. Set **instagram.com** (or All Websites) to **Allow**.
+2. **Turn on the extension:** Settings › Apps › Safari › Extensions › Userscripts → on. Under permissions, set **All Websites** to **Allow** (the extension needs access to both raw.githubusercontent.com, to install the script, and instagram.com, to run it).
 3. **Install Instaclean:** in Safari, open
    `https://raw.githubusercontent.com/SmaranKudapa/Instaclean/main/instaclean.user.js`
-   Tap the extensions button in the address bar (the puzzle piece or ᴀA icon) › **Userscripts** › **Install**.
-   *If you don't see an Install option:* save `instaclean.user.js` from this repo into the scripts folder you picked in step 1 (Files app).
-4. **Open instagram.com in Safari** and log in. Reels should be gone, and a ⚙️ button appears in the bottom right corner.
+   Tap the extensions button in the address bar (the puzzle piece or ᴀA icon) › **Userscripts**. If Safari asks for permission, tap **Always Allow on This Website**. Then tap **Install**.
+4. **Check it installed:** open the Userscripts app. *Instaclean* should be in the list and switched on.
+5. **Open instagram.com in a normal Safari tab** and log in. Reels should be gone, and a ⚙️ button appears in the bottom right corner. If Safari asks whether Userscripts can access instagram.com, tap **Always Allow on This Website**, then reload.
+
+### Not working?
+
+**No ⚙️ button means the script isn't running.** Check these in order:
+
+- **Are you in a Home Screen web app?** Extensions don't run there. Test in a normal Safari tab first (see the Home Screen section below).
+- **Permission for instagram.com:** on instagram.com, tap the ᴀA / puzzle icon › Userscripts › **Always Allow on This Website**, then reload.
+- **Is the script installed and on?** Open the Userscripts app and look for *Instaclean*. If it's missing, the install prompt never appeared, usually because Userscripts wasn't allowed on raw.githubusercontent.com. Allow it and redo step 3.
+- **Extension on at all?** Settings › Apps › Safari › Extensions › Userscripts.
 
 ### Put it on your Home Screen
 
