@@ -37,6 +37,7 @@ You need Safari and the free [Userscripts](https://apps.apple.com/app/userscript
 - **Permission for instagram.com:** on instagram.com, tap the ᴀA / puzzle icon › Userscripts › **Always Allow on This Website**, then reload.
 - **Is the script installed and on?** Open the Userscripts app and look for *Instaclean*. If it's missing, the install prompt never appeared, usually because Userscripts wasn't allowed on raw.githubusercontent.com. Allow it and redo step 3.
 - **Extension on at all?** Settings › Apps › Safari › Extensions › Userscripts.
+- **Private Browsing?** Extensions are off in private tabs unless you turn on *Allow in Private Browsing* for Userscripts (same Settings page). In a private tab your Instaclean settings and Instagram login reset when you close it, so a normal tab works better.
 
 ### Put it on your Home Screen
 
