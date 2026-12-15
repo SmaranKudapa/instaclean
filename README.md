@@ -1,0 +1,93 @@
+# Instaclean
+
+**Instagram without Reels.** Instaclean is a free, open-source userscript for instagram.com. It hides Reels everywhere and leaves the rest of Instagram alone: your feed, DMs, profiles, posting, comments and account search all keep working.
+
+It runs in Safari on iPhone (no Mac, no sideloading, no developer account) and in desktop browsers too.
+
+## What it does
+
+| | |
+|---|---|
+| **Hides Reels** | The Reels tab, Reels in your home feed, suggested Reels rows, the Reels tab on profiles. Opening a Reel link sends you back home instead. |
+| **Accounts-only search** | Search still finds people. Hashtag, place and keyword results (which lead to Reels grids) are hidden. |
+| **Hides the Explore grid** | The search bar stays; the endless grid under it goes away. |
+| **Stories switch** | Turn the Stories row, highlights and story links on or off whenever you want. |
+
+Everything can be switched on or off from the ⚙️ button Instaclean adds to the page.
+
+Defaults: Reels hidden, Explore grid hidden, accounts-only search on, Stories shown.
+
+## Install on iPhone or iPad
+
+You need Safari and the free [Userscripts](https://apps.apple.com/app/userscripts/id1463298887) app (open source, by quoid).
+
+1. **Install Userscripts** from the App Store and open it once. When it asks for a scripts folder, pick or create any folder (for example *On My iPhone › Userscripts*).
+2. **Turn on the extension:** Settings › Apps › Safari › Extensions › Userscripts → on. Set **instagram.com** (or All Websites) to **Allow**.
+3. **Install Instaclean:** in Safari, open
+   `https://raw.githubusercontent.com/SmaranKudapa/Instaclean/main/instaclean.user.js`
+   Tap the extensions button in the address bar (the puzzle piece or ᴀA icon) › **Userscripts** › **Install**.
+   *If you don't see an Install option:* save `instaclean.user.js` from this repo into the scripts folder you picked in step 1 (Files app).
+4. **Open instagram.com in Safari** and log in. Reels should be gone, and a ⚙️ button appears in the bottom right corner.
+
+### Put it on your Home Screen
+
+1. On instagram.com in Safari, tap **Share › Add to Home Screen**.
+2. **Turn off "Open as Web App"**, then tap Add.
+
+   This matters: Safari extensions don't run inside Home Screen web apps, so with the toggle on, Instaclean won't load. With it off, the icon opens Instagram in a Safari tab where Instaclean works.
+
+**Want a custom icon?** Use the Shortcuts app instead: new shortcut › *Open URLs* › `https://www.instagram.com/` › Add to Home Screen, then pick any icon and name.
+
+**Optional, if you keep the real Instagram app for notifications:** Shortcuts › Automation › *App* › Instagram › *Is Opened* › run a shortcut that opens `https://www.instagram.com/` in Safari. Opening the app then bounces you to the Reels-free version.
+
+## Install on a computer or Android
+
+Instaclean works with any userscript manager:
+
+- **Chrome, Edge, Firefox, Safari (Mac):** install [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/), then open the raw script link above and click Install.
+- **Android:** Firefox for Android supports the Tampermonkey and Violentmonkey add-ons; install one, then open the raw script link.
+
+Instagram's desktop layout is different from its phone layout, so a few things may look slightly different there.
+
+## Settings
+
+Tap the ⚙️ button to open settings. Changes apply instantly and are saved in your browser.
+
+Hid the ⚙️ button and want it back? Go to **instagram.com/#instaclean**.
+
+## Updates
+
+The script checks this repo for new versions. In Userscripts, updates are applied when you tap *Check for updates* in the app (or automatically, depending on its settings). Instagram changes its website often, so updating occasionally keeps Instaclean working.
+
+## Privacy
+
+Instaclean makes no network requests of its own, has no analytics, and never sees your password. It only changes what's shown on instagram.com. Your settings are stored in your own browser.
+
+## Limitations
+
+- **Instagram's website changes.** Instaclean looks for links and labels rather than Instagram's random class names, which makes it sturdier, but a redesign can still break something. If Reels sneak back in, [open an issue](https://github.com/SmaranKudapa/Instaclean/issues).
+- **Some videos aren't marked as Reels.** Instaclean hides posts that link to a Reel. Ordinary video posts stay.
+- **No push notifications.** It's the Instagram website, so you get what the website offers. A few app-only features aren't on the web.
+- **Safari's address bar stays visible**, since Instaclean has to run inside Safari.
+
+## Contributing
+
+Pull requests are welcome, especially fixes when Instagram changes its layout.
+
+- All the logic is in [`instaclean.user.js`](instaclean.user.js). Hiding works by tagging elements with `data-ic-hide="reels|stories|explore|search"`; CSS hides tagged elements when that setting is on.
+- Tests run the script against mock Instagram pages in headless Chromium:
+
+  ```bash
+  pip install playwright
+  python -m playwright install chromium
+  python tests/test_instaclean.py
+  ```
+- When you change the script, bump `@version` in the header (and `VERSION` in the code) so installed copies pick up the update.
+
+## Disclaimer
+
+Instaclean is an independent project. It is not affiliated with, endorsed by, or connected to Instagram or Meta. It doesn't use any Instagram API; it only changes how instagram.com looks in your own browser.
+
+## License
+
+[MIT](LICENSE)

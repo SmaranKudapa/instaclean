@@ -1,0 +1,702 @@
+// ==UserScript==
+// @name         Instaclean
+// @namespace    https://github.com/SmaranKudapa/Instaclean
+// @version      1.0.0
+// @description  Instagram without Reels. Keeps your feed, DMs, profiles and account search. Stories and Explore can be switched on or off.
+// @author       Smaran Kudapa
+// @license      MIT
+// @match        https://www.instagram.com/*
+// @match        https://instagram.com/*
+// @run-at       document-start
+// @inject-into  content
+// @grant        none
+// @homepageURL  https://github.com/SmaranKudapa/Instaclean
+// @supportURL   https://github.com/SmaranKudapa/Instaclean/issues
+// @updateURL    https://raw.githubusercontent.com/SmaranKudapa/Instaclean/main/instaclean.user.js
+// @downloadURL  https://raw.githubusercontent.com/SmaranKudapa/Instaclean/main/instaclean.user.js
+// ==/UserScript==
+
+(function () {
+  "use strict";
+
+  // Run once per page, even if the extension injects twice.
+  if (window.__instaclean) return;
+  window.__instaclean = true;
+
+  const VERSION = "1.0.0";
+  const REPO_URL = "https://github.com/SmaranKudapa/Instaclean";
+  const STORAGE_KEY = "instaclean:settings";
+
+  // ---------------------------------------------------------------------------
+  // Settings
+  // ---------------------------------------------------------------------------
+
+  const DEFAULTS = {
+    hideReels: true, // Reels tab, Reel posts in the feed, profile Reels tabs, /reel/ links
+    hideStories: false, // stories row, highlights, /stories/ links
+    hideExplore: true, // the Explore grid under the search bar
+    accountsOnlySearch: true, // search shows accounts only (no hashtags, places, keyword grids)
+    showGear: true, // the floating settings button
+  };
+
+  const LABELS = {
+    hideReels: ["Hide Reels", "Reels tab, Reels in your feed and Reels links"],
+    hideStories: ["Hide Stories", "Stories row, highlights and story links"],
+    hideExplore: ["Hide Explore grid", "Search still works, the grid below it is hidden"],
+    accountsOnlySearch: ["Accounts-only search", "No hashtags, places or keyword results"],
+  };
+
+  function loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      return Object.assign({}, DEFAULTS, saved);
+    } catch (_) {
+      return Object.assign({}, DEFAULTS);
+    }
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    } catch (_) {
+      /* private mode or storage full: settings last until the page reloads */
+    }
+  }
+
+  let settings = loadSettings();
+
+  // ---------------------------------------------------------------------------
+  // CSS: elements get tagged with data-ic-hide="reels|stories|explore|search";
+  // the <html> element carries which categories are switched on.
+  // Toggling a setting is therefore instant and needs no re-scan.
+  // ---------------------------------------------------------------------------
+
+  const CSS = `
+html[data-ic-reels="on"] [data-ic-hide~="reels"],
+html[data-ic-stories="on"] [data-ic-hide~="stories"],
+html[data-ic-search="on"] [data-ic-hide~="search"],
+html[data-ic-explore="on"][data-ic-page="explore"] [data-ic-hide~="explore"] {
+  display: none !important;
+}
+
+/* Safety net that works before the script's first scan. */
+html[data-ic-reels="on"] a[href="/reels/"],
+html[data-ic-reels="on"] a[href^="/reels/"] {
+  display: none !important;
+}
+
+#instaclean-gear, #instaclean-panel, #instaclean-toast {
+  all: initial;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  box-sizing: border-box;
+}
+#instaclean-gear {
+  position: fixed;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
+  z-index: 2147483646;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 20, 20, 0.72);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  opacity: 0.8;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+#instaclean-gear:hover { opacity: 1; }
+#instaclean-gear svg { width: 20px; height: 20px; display: block; }
+
+#instaclean-panel {
+  position: fixed;
+  right: 12px;
+  left: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 118px);
+  z-index: 2147483647;
+  width: min(320px, calc(100vw - 24px));
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  padding: 14px 14px 10px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #111;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.28);
+  display: none;
+  font-size: 14px;
+  line-height: 1.35;
+}
+#instaclean-panel[data-open="true"] { display: block; }
+#instaclean-panel .ic-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 0 0 6px;
+}
+#instaclean-panel .ic-title { font-weight: 700; font-size: 16px; }
+#instaclean-panel .ic-close {
+  all: unset; cursor: pointer; font-size: 22px; line-height: 1; padding: 2px 6px;
+  color: inherit; opacity: 0.6;
+}
+#instaclean-panel .ic-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-top: 1px solid rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+}
+#instaclean-panel .ic-row:first-of-type { border-top: 0; }
+#instaclean-panel .ic-name { font-weight: 600; display: block; }
+#instaclean-panel .ic-desc { font-size: 12px; opacity: 0.65; display: block; margin-top: 2px; }
+#instaclean-panel .ic-switch {
+  position: relative; flex: 0 0 auto; width: 46px; height: 28px; border-radius: 14px;
+  background: #ccc; transition: background 0.15s;
+}
+#instaclean-panel .ic-switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  transition: transform 0.15s;
+}
+#instaclean-panel .ic-row[aria-checked="true"] .ic-switch { background: #34c759; }
+#instaclean-panel .ic-row[aria-checked="true"] .ic-switch::after { transform: translateX(18px); }
+#instaclean-panel .ic-foot {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(0, 0, 0, 0.08);
+  font-size: 12px; opacity: 0.7;
+}
+#instaclean-panel .ic-foot a { color: inherit; text-decoration: underline; cursor: pointer; }
+#instaclean-panel .ic-foot button {
+  all: unset; cursor: pointer; text-decoration: underline;
+}
+
+#instaclean-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 80px);
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: rgba(20, 20, 20, 0.9);
+  color: #fff;
+  font-size: 13px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+#instaclean-toast[data-show="true"] { opacity: 1; }
+
+@media (prefers-color-scheme: dark) {
+  #instaclean-panel { background: #1c1c1e; color: #f2f2f2; }
+  #instaclean-panel .ic-row, #instaclean-panel .ic-foot { border-color: rgba(255, 255, 255, 0.12); }
+  #instaclean-panel .ic-switch { background: #48484a; }
+}
+`;
+
+  function injectStyle() {
+    if (document.getElementById("instaclean-style")) return;
+    const style = document.createElement("style");
+    style.id = "instaclean-style";
+    style.textContent = CSS;
+    const parent = document.head || document.documentElement;
+    if (parent) parent.appendChild(style);
+  }
+
+  function applySettingsToRoot() {
+    const root = document.documentElement;
+    if (!root) return;
+    root.setAttribute("data-ic-reels", settings.hideReels ? "on" : "off");
+    root.setAttribute("data-ic-stories", settings.hideStories ? "on" : "off");
+    root.setAttribute("data-ic-explore", settings.hideExplore ? "on" : "off");
+    root.setAttribute("data-ic-search", settings.accountsOnlySearch ? "on" : "off");
+  }
+
+  // ---------------------------------------------------------------------------
+  // URL rules: which pages are blocked, and where to send the user instead.
+  // ---------------------------------------------------------------------------
+
+  // Top-level paths that are Instagram pages, not usernames.
+  const RESERVED = new Set([
+    "explore", "direct", "accounts", "stories", "reels", "reel", "p", "tv",
+    "about", "legal", "developer", "web", "challenge", "emails", "session",
+    "graphql", "api", "static", "topics", "directory", "lite", "privacy",
+  ]);
+
+  function blockedRedirect(pathname) {
+    const path = pathname || "/";
+
+    if (settings.hideReels) {
+      // /reels/, /reels/ID/, /reel/ID/
+      if (/^\/reels?(\/|$)/i.test(path)) return { to: "/", why: "Reels are off" };
+      // /username/reels/ (profile Reels tab)
+      const m = path.match(/^\/([^/]+)\/reels\/?$/i);
+      if (m && !RESERVED.has(m[1].toLowerCase())) {
+        return { to: "/" + m[1] + "/", why: "Reels are off" };
+      }
+    }
+
+    if (settings.hideStories && /^\/stories(\/|$)/i.test(path)) {
+      return { to: "/", why: "Stories are off" };
+    }
+
+    if (settings.accountsOnlySearch && /^\/explore\/search\/keyword/i.test(path)) {
+      return { to: "/explore/", why: "Keyword results are off" };
+    }
+
+    return null;
+  }
+
+  function pageType(pathname) {
+    if (pathname === "/" || pathname === "") return "home";
+    if (/^\/explore\/?$/i.test(pathname) || /^\/explore\/search\/?$/i.test(pathname)) {
+      return "explore";
+    }
+    return "other";
+  }
+
+  function hrefPath(a) {
+    try {
+      const url = new URL(a.getAttribute("href"), location.origin);
+      if (url.origin !== location.origin && !/(^|\.)instagram\.com$/i.test(url.hostname)) return null;
+      return url.pathname;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  let lastPath = null;
+
+  function checkLocation() {
+    const path = location.pathname;
+    const root = document.documentElement;
+    if (root) root.setAttribute("data-ic-page", pageType(path));
+
+    if (path === lastPath) return;
+    lastPath = path;
+
+    const hit = blockedRedirect(path);
+    if (hit) {
+      try {
+        sessionStorage.setItem("instaclean:toast", hit.why);
+      } catch (_) {}
+      location.replace(hit.to);
+      return;
+    }
+    scheduleScan();
+  }
+
+  // Stop taps on blocked links before Instagram's router sees them.
+  function onClickCapture(event) {
+    if (event.defaultPrevented || event.button > 0) return;
+    const target = event.target;
+    if (!target || !target.closest) return;
+    if (target.closest("#instaclean-panel, #instaclean-gear")) return;
+    const a = target.closest("a[href]");
+    if (!a) return;
+    const path = hrefPath(a);
+    if (!path) return;
+    const hit = blockedRedirect(path);
+    if (!hit) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    toast(hit.why);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tagging: find things on the page and mark them with data-ic-hide.
+  // Instagram's class names are random and change often, so everything here
+  // works from link targets, ARIA labels and page structure instead.
+  // ---------------------------------------------------------------------------
+
+  function tag(el, category) {
+    if (!el || el === document.body || el === document.documentElement) return;
+    const current = (el.getAttribute("data-ic-hide") || "").split(/\s+/).filter(Boolean);
+    if (current.includes(category)) return;
+    current.push(category);
+    el.setAttribute("data-ic-hide", current.join(" "));
+  }
+
+  // Walk up from `el` while the parent has no other visible content, so that
+  // hiding a link also hides the empty box around it (icon + label wrappers).
+  function soleWrapper(el, maxLevels) {
+    let node = el;
+    for (let i = 0; i < maxLevels; i++) {
+      const parent = node.parentElement;
+      if (!parent || parent === document.body || parent.tagName === "NAV") break;
+      if (parent.matches("main, [role='main'], [role='navigation'], [role='tablist'], ul, ol")) break;
+      const visibleChildren = Array.from(parent.children).filter(
+        (c) => c.tagName !== "SCRIPT" && c.tagName !== "STYLE"
+      );
+      if (visibleChildren.length !== 1) break;
+      node = parent;
+    }
+    return node;
+  }
+
+  // Highest ancestor of `el` (below `stop`) that does not contain `keep`.
+  function highestWithout(el, stop, keepSelector) {
+    let node = el;
+    while (node.parentElement && node.parentElement !== stop) {
+      const parent = node.parentElement;
+      if (parent === document.body || parent === document.documentElement) break;
+      if (keepSelector && parent.querySelector(keepSelector)) break;
+      node = parent;
+    }
+    return node;
+  }
+
+  function isReelPath(path) {
+    return /^\/reels?(\/|$)/i.test(path) || /^\/[^/]+\/reels?\//i.test(path);
+  }
+
+  function scanReels(root) {
+    const links = root.querySelectorAll(
+      'a[href*="/reel/"]:not([data-ic-r]), a[href*="/reels"]:not([data-ic-r])'
+    );
+    for (const a of links) {
+      a.setAttribute("data-ic-r", "1");
+      const path = hrefPath(a);
+      if (!path || !isReelPath(path)) continue;
+
+      // 1) Navigation items: the Reels tab / sidebar link, profile Reels tab.
+      if (/^\/reels\/?$/i.test(path) || /^\/[^/]+\/reels\/?$/i.test(path)) {
+        const tab = a.closest('[role="tab"]');
+        tag(tab ? soleWrapper(tab, 2) : soleWrapper(a, 4), "reels");
+        continue;
+      }
+
+      // 2) A Reel inside a feed post: hide the whole post.
+      const article = a.closest("article");
+      if (article) {
+        tag(article, "reels");
+        continue;
+      }
+
+      // 3) Reel tiles elsewhere (suggested Reels rows, grids): hide the tile.
+      const cell = a.closest("li, [role='listitem'], [role='gridcell']");
+      tag(cell || soleWrapper(a, 3), "reels");
+    }
+
+    // Icons labelled "Reels" that are not links (e.g. tab-bar buttons).
+    const icons = root.querySelectorAll('svg[aria-label="Reels" i]:not([data-ic-r])');
+    for (const svg of icons) {
+      svg.setAttribute("data-ic-r", "1");
+      const clickable = svg.closest("a, button, [role='button'], [role='tab'], [role='link']");
+      if (clickable && !clickable.closest("article")) tag(soleWrapper(clickable, 3), "reels");
+    }
+  }
+
+  // The stories row / highlights row is a horizontal list of story buttons.
+  function storyContainer(el) {
+    let node = el;
+    for (let i = 0; i < 8 && node.parentElement; i++) {
+      node = node.parentElement;
+      if (node === document.body || node.matches("main, [role='main'], article, nav, header > section")) {
+        break;
+      }
+      if (node.matches("ul, ol, [role='menu'], [role='list'], [role='listbox']")) {
+        return soleWrapper(node, 3);
+      }
+      const style = window.getComputedStyle(node);
+      const scrollsSideways =
+        (style.overflowX === "auto" || style.overflowX === "scroll") &&
+        node.scrollWidth > node.clientWidth + 4;
+      if (scrollsSideways) return soleWrapper(node, 3);
+    }
+    return null;
+  }
+
+  function scanStories(root) {
+    const items = root.querySelectorAll(
+      [
+        'a[href^="/stories/"]:not([data-ic-s])',
+        '[aria-label^="Story by" i]:not([data-ic-s])',
+        '[aria-label*="\'s story" i]:not([data-ic-s])',
+        '[aria-label="Your story" i]:not([data-ic-s])',
+        '[aria-label^="Highlight" i]:not([data-ic-s])',
+      ].join(", ")
+    );
+    for (const el of items) {
+      el.setAttribute("data-ic-s", "1");
+      // A story ring on a feed post's avatar: leave the post alone,
+      // the link itself is blocked by the URL rules.
+      if (el.closest("article")) continue;
+      const box = storyContainer(el);
+      tag(box || el.closest("li") || el, "stories");
+    }
+  }
+
+  function scanExplore(root) {
+    if (pageType(location.pathname) !== "explore") return;
+    const main = document.querySelector("main, [role='main']") || document.body;
+    const tiles = main.querySelectorAll(
+      'a[href^="/p/"]:not([data-ic-e]), a[href*="/reel/"]:not([data-ic-e]), a[href^="/tv/"]:not([data-ic-e])'
+    );
+    for (const a of tiles) {
+      a.setAttribute("data-ic-e", "1");
+      // Hide the biggest block that holds grid tiles but not the search box.
+      tag(highestWithout(a, main, "input"), "explore");
+    }
+  }
+
+  function isSearchResultPath(path) {
+    return (
+      /^\/explore\/tags\//i.test(path) ||
+      /^\/explore\/locations\//i.test(path) ||
+      /^\/explore\/search\/keyword/i.test(path) ||
+      /^\/explore\/audio\//i.test(path)
+    );
+  }
+
+  function scanSearch(root) {
+    const links = root.querySelectorAll(
+      'a[href*="/explore/"]:not([data-ic-q])'
+    );
+    for (const a of links) {
+      a.setAttribute("data-ic-q", "1");
+      const path = hrefPath(a);
+      if (!path || !isSearchResultPath(path)) continue;
+      // Hashtags inside captions and comments are plain text links; only hide
+      // result rows, which carry an icon or picture and sit outside posts.
+      if (a.closest("article, h1")) continue;
+      if (!a.querySelector("img, svg, canvas")) continue;
+      const row = a.closest("li, [role='listitem'], [role='option'], [role='button']");
+      tag(row && !row.matches("main, nav") ? row : a, "search");
+    }
+  }
+
+  function scan() {
+    scanQueued = false;
+    if (!document.body) return;
+    const root = document.body;
+    try { scanReels(root); } catch (e) { console.warn("[Instaclean] reels", e); }
+    try { scanStories(root); } catch (e) { console.warn("[Instaclean] stories", e); }
+    try { scanExplore(root); } catch (e) { console.warn("[Instaclean] explore", e); }
+    try { scanSearch(root); } catch (e) { console.warn("[Instaclean] search", e); }
+    ensureUI();
+  }
+
+  let scanQueued = false;
+  function scheduleScan() {
+    if (scanQueued) return;
+    scanQueued = true;
+    (window.requestAnimationFrame || setTimeout)(scan);
+  }
+
+  // ---------------------------------------------------------------------------
+  // UI: gear button, settings panel, toast
+  // ---------------------------------------------------------------------------
+
+  const GEAR_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="3"></circle>' +
+    '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 ' +
+    '1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 ' +
+    '1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 ' +
+    '4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 ' +
+    '1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06' +
+    'A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
+
+  function el(tagName, attrs, children) {
+    const node = document.createElement(tagName);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "text") node.textContent = v;
+      else node.setAttribute(k, v);
+    }
+    for (const child of children || []) node.appendChild(child);
+    return node;
+  }
+
+  function buildPanel() {
+    const panel = el("div", {
+      id: "instaclean-panel",
+      role: "dialog",
+      "aria-label": "Instaclean settings",
+      "data-open": "false",
+    });
+
+    const close = el("button", { class: "ic-close", "aria-label": "Close", text: "×" });
+    close.addEventListener("click", () => togglePanel(false));
+    panel.appendChild(
+      el("div", { class: "ic-head" }, [el("span", { class: "ic-title", text: "Instaclean" }), close])
+    );
+
+    for (const key of Object.keys(LABELS)) {
+      const [name, desc] = LABELS[key];
+      const row = el(
+        "div",
+        { class: "ic-row", role: "switch", tabindex: "0", "data-key": key, "aria-checked": String(!!settings[key]) },
+        [
+          el("span", {}, [
+            el("span", { class: "ic-name", text: name }),
+            el("span", { class: "ic-desc", text: desc }),
+          ]),
+          el("span", { class: "ic-switch", "aria-hidden": "true" }),
+        ]
+      );
+      const flip = () => setSetting(key, !settings[key]);
+      row.addEventListener("click", flip);
+      row.addEventListener("keydown", (e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          flip();
+        }
+      });
+      panel.appendChild(row);
+    }
+
+    const hideGear = el("button", { text: "Hide this button" });
+    hideGear.addEventListener("click", () => {
+      setSetting("showGear", false);
+      togglePanel(false);
+      toast("Open settings again: instagram.com/#instaclean");
+    });
+    const repo = el("a", { href: REPO_URL, target: "_blank", rel: "noopener", text: "v" + VERSION + " · GitHub" });
+    panel.appendChild(el("div", { class: "ic-foot" }, [repo, hideGear]));
+    return panel;
+  }
+
+  function ensureUI() {
+    if (!document.body) return;
+    injectStyle();
+
+    let gear = document.getElementById("instaclean-gear");
+    if (!gear) {
+      gear = el("div", {
+        id: "instaclean-gear",
+        role: "button",
+        tabindex: "0",
+        "aria-label": "Instaclean settings",
+        title: "Instaclean settings",
+      });
+      gear.innerHTML = GEAR_SVG;
+      gear.addEventListener("click", (e) => {
+        e.stopPropagation();
+        togglePanel();
+      });
+      document.body.appendChild(gear);
+    }
+    gear.style.display = settings.showGear ? "" : "none";
+
+    if (!document.getElementById("instaclean-panel")) document.body.appendChild(buildPanel());
+    if (!document.getElementById("instaclean-toast")) {
+      document.body.appendChild(el("div", { id: "instaclean-toast", role: "status", "aria-live": "polite" }));
+    }
+  }
+
+  function togglePanel(force) {
+    const panel = document.getElementById("instaclean-panel");
+    if (!panel) return;
+    const open = typeof force === "boolean" ? force : panel.getAttribute("data-open") !== "true";
+    panel.setAttribute("data-open", String(open));
+  }
+
+  function setSetting(key, value) {
+    settings[key] = value;
+    saveSettings();
+    applySettingsToRoot();
+    const row = document.querySelector('#instaclean-panel .ic-row[data-key="' + key + '"]');
+    if (row) row.setAttribute("aria-checked", String(!!value));
+    const gear = document.getElementById("instaclean-gear");
+    if (gear) gear.style.display = settings.showGear ? "" : "none";
+    // A newly blocked page should not stay open.
+    lastPath = null;
+    checkLocation();
+  }
+
+  let toastTimer = null;
+  function toast(message) {
+    const node = document.getElementById("instaclean-toast");
+    if (!node) return;
+    node.textContent = message;
+    node.setAttribute("data-show", "true");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.setAttribute("data-show", "false"), 1800);
+  }
+
+  // Visiting instagram.com/#instaclean opens the settings panel (and brings
+  // the gear back if it was hidden).
+  function checkHash() {
+    if (location.hash.toLowerCase() === "#instaclean") {
+      if (!settings.showGear) setSetting("showGear", true);
+      ensureUI();
+      togglePanel(true);
+      try {
+        history.replaceState(history.state, "", location.pathname + location.search);
+      } catch (_) {}
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Start
+  // ---------------------------------------------------------------------------
+
+  // At document-start the <html> element may not exist yet.
+  function whenRoot(fn) {
+    if (document.documentElement) return fn();
+    const mo = new MutationObserver(() => {
+      if (document.documentElement) {
+        mo.disconnect();
+        fn();
+      }
+    });
+    mo.observe(document, { childList: true });
+  }
+
+  whenRoot(() => {
+    applySettingsToRoot();
+    injectStyle();
+  });
+  checkLocation();
+
+  window.addEventListener("click", onClickCapture, true);
+  window.addEventListener("popstate", checkLocation);
+  window.addEventListener("hashchange", checkHash);
+  // Instagram changes pages with history.pushState, which fires no event the
+  // content script can hear, so the URL is also checked on a short timer.
+  setInterval(checkLocation, 400);
+
+  // Close the panel when tapping outside it.
+  document.addEventListener(
+    "click",
+    (e) => {
+      const panel = document.getElementById("instaclean-panel");
+      if (panel && panel.getAttribute("data-open") === "true" && !e.target.closest("#instaclean-panel, #instaclean-gear")) {
+        togglePanel(false);
+      }
+    },
+    true
+  );
+
+  // Pick up setting changes made in another tab.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== STORAGE_KEY) return;
+    settings = loadSettings();
+    applySettingsToRoot();
+    document.querySelectorAll("#instaclean-panel .ic-row").forEach((row) => {
+      row.setAttribute("aria-checked", String(!!settings[row.getAttribute("data-key")]));
+    });
+  });
+
+  function start() {
+    injectStyle();
+    ensureUI();
+    scan();
+    checkHash();
+    try {
+      const pending = sessionStorage.getItem("instaclean:toast");
+      if (pending) {
+        sessionStorage.removeItem("instaclean:toast");
+        toast(pending);
+      }
+    } catch (_) {}
+    new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true });
+  }
+
+  if (document.body) start();
+  else document.addEventListener("DOMContentLoaded", start, { once: true });
+})();
