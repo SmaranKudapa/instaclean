@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Instaclean
 // @namespace    https://github.com/SmaranKudapa/Instaclean
-// @version      1.0.1
-// @description  Instagram without Reels. Keeps your feed, DMs, profiles and account search. Stories and Explore can be switched on or off.
+// @version      1.1.0
+// @description  Instagram without Reels. Keeps your feed, DMs, profiles and account search. Stories, Explore and the home feed can be switched on or off.
 // @author       Smaran Kudapa
 // @license      MIT
 // @match        https://www.instagram.com/*
@@ -23,7 +23,7 @@
   if (window.__instaclean) return;
   window.__instaclean = true;
 
-  const VERSION = "1.0.1";
+  const VERSION = "1.1.0";
   const REPO_URL = "https://github.com/SmaranKudapa/Instaclean";
   const STORAGE_KEY = "instaclean:settings";
 
@@ -35,6 +35,8 @@
     hideReels: true, // Reels tab, Reel posts in the feed, profile Reels tabs, /reel/ links
     hideStories: false, // stories row, highlights, /stories/ links
     hideExplore: true, // the Explore grid under the search bar
+    hideFeed: false, // every post on the Home page
+    hideSuggested: false, // suggested posts and ads on Home (keeps people you follow)
     accountsOnlySearch: true, // search shows accounts only (no hashtags, places, keyword grids)
     showGear: true, // the floating settings button
   };
@@ -43,6 +45,8 @@
     hideReels: ["Hide Reels", "Reels tab, Reels in your feed and Reels links"],
     hideStories: ["Hide Stories", "Stories row, highlights and story links"],
     hideExplore: ["Hide Explore grid", "Search still works, the grid below it is hidden"],
+    hideFeed: ["Hide home feed", "No posts on Home. Stories, DMs, search and profiles still work"],
+    hideSuggested: ["Hide suggested posts & ads", "Home only shows posts from people you follow"],
     accountsOnlySearch: ["Accounts-only search", "No hashtags, places or keyword results"],
   };
 
@@ -75,7 +79,10 @@
 html[data-ic-reels="on"] [data-ic-hide~="reels"],
 html[data-ic-stories="on"] [data-ic-hide~="stories"],
 html[data-ic-search="on"] [data-ic-hide~="search"],
-html[data-ic-explore="on"][data-ic-page="explore"] [data-ic-hide~="explore"] {
+html[data-ic-explore="on"][data-ic-page="explore"] [data-ic-hide~="explore"],
+html[data-ic-feed="on"][data-ic-page="home"] main article,
+html[data-ic-feed="on"][data-ic-page="home"] [role="main"] article,
+html[data-ic-suggested="on"][data-ic-page="home"] [data-ic-hide~="suggested"] {
   display: none !important;
 }
 
@@ -83,6 +90,19 @@ html[data-ic-explore="on"][data-ic-page="explore"] [data-ic-hide~="explore"] {
 html[data-ic-reels="on"] a[href="/reels/"],
 html[data-ic-reels="on"] a[href^="/reels/"] {
   display: none !important;
+}
+
+#instaclean-feed-note { display: none; }
+html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
+  display: block;
+  margin: 28px 16px;
+  padding: 18px 16px;
+  border-radius: 14px;
+  text-align: center;
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: inherit;
+  opacity: 0.7;
+  border: 1px solid rgba(127, 127, 127, 0.3);
 }
 
 #instaclean-gear, #instaclean-panel, #instaclean-toast {
@@ -210,6 +230,8 @@ html[data-ic-reels="on"] a[href^="/reels/"] {
     root.setAttribute("data-ic-reels", settings.hideReels ? "on" : "off");
     root.setAttribute("data-ic-stories", settings.hideStories ? "on" : "off");
     root.setAttribute("data-ic-explore", settings.hideExplore ? "on" : "off");
+    root.setAttribute("data-ic-feed", settings.hideFeed ? "on" : "off");
+    root.setAttribute("data-ic-suggested", settings.hideSuggested ? "on" : "off");
     root.setAttribute("data-ic-search", settings.accountsOnlySearch ? "on" : "off");
   }
 
@@ -468,6 +490,47 @@ html[data-ic-reels="on"] a[href^="/reels/"] {
     }
   }
 
+  // Suggested posts and ads carry a "Follow" button, "Suggested for you" or
+  // "Sponsored" near the top of the post. (English labels; Instagram's own
+  // wording, so other languages are not detected.)
+  const SUGGESTED_TEXT = /^(suggested for you|suggested posts?|sponsored|paid partnership)$/i;
+
+  function scanSuggested(root) {
+    if (pageType(location.pathname) !== "home") return;
+    const posts = root.querySelectorAll("article:not([data-ic-sg])");
+    for (const article of posts) {
+      // Wait until the post has rendered its header before deciding.
+      const header = article.querySelector("header") || article.firstElementChild;
+      if (!header || !header.textContent.trim()) continue;
+      article.setAttribute("data-ic-sg", "1");
+      let suggested = false;
+      for (const node of header.querySelectorAll("button, [role='button'], span, div, a")) {
+        if (node.children.length > 1) continue;
+        const text = (node.textContent || "").trim();
+        if (!text || text.length > 40) continue;
+        if (SUGGESTED_TEXT.test(text) || (/^follow$/i.test(text) && node.closest("button, [role='button']"))) {
+          suggested = true;
+          break;
+        }
+      }
+      if (suggested) tag(article, "suggested");
+    }
+  }
+
+  // A short note so an empty Home page doesn't look broken.
+  function ensureFeedNote() {
+    if (pageType(location.pathname) !== "home") return;
+    const main = document.querySelector("main, [role='main']");
+    if (!main || main.querySelector("#instaclean-feed-note")) return;
+    const firstPost = main.querySelector("article");
+    if (!firstPost || !firstPost.parentElement) return;
+    const note = el("div", {
+      id: "instaclean-feed-note",
+      text: "Home feed is off. Switch it back on with the ⚙️ button.",
+    });
+    firstPost.parentElement.insertBefore(note, firstPost);
+  }
+
   function scan() {
     scanQueued = false;
     if (!document.body) return;
@@ -476,6 +539,8 @@ html[data-ic-reels="on"] a[href^="/reels/"] {
     try { scanStories(root); } catch (e) { console.warn("[Instaclean] stories", e); }
     try { scanExplore(root); } catch (e) { console.warn("[Instaclean] explore", e); }
     try { scanSearch(root); } catch (e) { console.warn("[Instaclean] search", e); }
+    try { scanSuggested(root); } catch (e) { console.warn("[Instaclean] suggested", e); }
+    try { ensureFeedNote(); } catch (e) { console.warn("[Instaclean] feed note", e); }
     ensureUI();
   }
 

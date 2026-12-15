@@ -11,11 +11,12 @@ It runs in Safari on iPhone (no Mac, no sideloading, no developer account) and i
 | **Hides Reels** | The Reels tab, Reels in your home feed, suggested Reels rows, the Reels tab on profiles. Opening a Reel link sends you back home instead. |
 | **Accounts-only search** | Search still finds people. Hashtag, place and keyword results (which lead to Reels grids) are hidden. |
 | **Hides the Explore grid** | The search bar stays; the endless grid under it goes away. |
+| **Home feed switches** | Hide suggested posts and ads so Home only shows people you follow, or turn the Home feed off completely. Stories, DMs, search and profiles keep working. |
 | **Stories switch** | Turn the Stories row, highlights and story links on or off whenever you want. |
 
 Everything can be switched on or off from the ⚙️ button Instaclean adds to the page.
 
-Defaults: Reels hidden, Explore grid hidden, accounts-only search on, Stories shown.
+Defaults: Reels hidden, Explore grid hidden, accounts-only search on, Stories and Home feed shown.
 
 ## Install on iPhone or iPad
 
@@ -79,6 +80,7 @@ Instaclean makes no network requests of its own, has no analytics, and never see
 ## Limitations
 
 - **Instagram's website changes.** Instaclean looks for links and labels rather than Instagram's random class names, which makes it sturdier, but a redesign can still break something. If Reels sneak back in, [open an issue](https://github.com/SmaranKudapa/Instaclean/issues).
+- **Suggested-post detection reads English labels** ("Suggested for you", "Sponsored", a "Follow" button). With Instagram set to another language, use *Hide home feed* instead.
 - **Some videos aren't marked as Reels.** Instaclean hides posts that link to a Reel. Ordinary video posts stay.
 - **No push notifications.** It's the Instagram website, so you get what the website offers. A few app-only features aren't on the web.
 - **Safari's address bar stays visible**, since Instaclean has to run inside Safari. Websites and extensions can't press Safari's *Hide Toolbar* button for you.

@@ -19,9 +19,11 @@ HOME = f'''<!doctype html><html><head><meta name="apple-itunes-app" content="app
   <li><button aria-label="Your story">me</button></li>
   <li><a href="/stories/alice/" aria-label="Story by alice, not seen">alice</a></li>
 </ul></div>
-<article id="post-photo"><a href="/alice/"><canvas></canvas></a><a href="/p/ABC/">photo</a>
+<article id="post-photo"><header><a href="/alice/">alice</a><span>2h</span></header><a href="/alice/"><canvas></canvas></a><a href="/p/ABC/">photo</a>
   <span>caption <a href="/explore/tags/sunset/" id="caption-tag">#sunset</a></span></article>
 <article id="post-reel"><a href="/reel/XYZ/">reel</a></article>
+<article id="post-suggested"><header><a href="/dave/">dave</a><span>Suggested for you</span><button>Follow</button></header><a href="/p/S1/">s</a></article>
+<article id="post-ad"><header><a href="/brand/">brand</a><span>Sponsored</span></header><a href="/p/AD/">ad</a></article>
 <div id="suggested"><ul><li id="sug-reel"><a href="/reel/QQQ/"><img></a></li></ul></div>
 <a href="/stories/bob/" id="story-link-in-text">bob story</a>
 </main>{NAV}</body></html>'''
@@ -82,6 +84,23 @@ with sync_playwright() as p:
     check("home: stories visible by default", not hidden(page, "#tray"))
     check("home: app banner meta removed", page.evaluate("document.querySelectorAll('meta[name=apple-itunes-app]').length") == 0)
     check("home: gear exists", page.locator("#instaclean-gear").is_visible())
+
+    check("home: suggested shown by default", not hidden(page, "#post-suggested"))
+    page.click("#instaclean-gear")
+    page.click('#instaclean-panel .ic-row[data-key="hideSuggested"]')
+    page.wait_for_timeout(100)
+    check("suggested post hidden", hidden(page, "#post-suggested"))
+    check("ad hidden", hidden(page, "#post-ad"))
+    check("followed post still visible", not hidden(page, "#post-photo"))
+    page.click('#instaclean-panel .ic-row[data-key="hideFeed"]')
+    page.wait_for_timeout(100)
+    check("home feed off hides followed posts", hidden(page, "#post-photo"))
+    check("home feed off shows note", page.locator("#instaclean-feed-note").is_visible())
+    check("home feed off keeps stories", not hidden(page, "#tray"))
+    page.click('#instaclean-panel .ic-row[data-key="hideFeed"]')
+    page.wait_for_timeout(100)
+    check("home feed back on", not hidden(page, "#post-photo") and not page.locator("#instaclean-feed-note").is_visible())
+    page.evaluate("document.body.dispatchEvent(new MouseEvent('click', {bubbles:true}))")
 
     # Toggle stories off via panel
     page.click("#instaclean-gear")
