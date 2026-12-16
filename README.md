@@ -11,10 +11,11 @@ It runs in Safari on iPhone (no Mac, no sideloading, no developer account) and i
 | **Hides Reels** | The Reels tab, Reels in your home feed, suggested Reels rows, the Reels tab on profiles. Opening a Reel link sends you back home instead. |
 | **Accounts-only search** | Search still finds people. Hashtag, place and keyword results (which lead to Reels grids) are hidden. |
 | **Hides the Explore grid** | The search bar stays; the endless grid under it goes away. |
-| **Home feed switches** | Hide suggested posts and ads so Home only shows people you follow, or turn the Home feed off completely. Stories, DMs, search and profiles keep working. |
-| **Stories switch** | Turn the Stories row, highlights and story links on or off whenever you want. |
+| **Home feed switches** | Hide suggested posts and ads so Home only shows people you follow (this also removes "You're all caught up" and everything after it), or turn the Home feed off completely. Stories, DMs, search and profiles keep working. |
+| **Stories switch** | Hide other people's stories and highlights whenever you want. Your own "Your story" bubble stays so you can still post and view yours. |
+| **No Threads icon** | The Threads badge on profiles is removed. |
 
-Everything can be switched on or off from the ⚙️ button Instaclean adds to the page.
+Everything can be switched on or off from the ⚙️ button, which takes the Reels spot in the middle of the bottom bar.
 
 Defaults: Reels hidden, Explore grid hidden, accounts-only search on, Stories and Home feed shown.
 
@@ -28,7 +29,7 @@ You need Safari and the free [Userscripts](https://apps.apple.com/app/userscript
    `https://raw.githubusercontent.com/SmaranKudapa/Instaclean/main/instaclean.user.js`
    Tap the extensions button in the address bar (the puzzle piece or ᴀA icon) › **Userscripts**. If Safari asks for permission, tap **Always Allow on This Website**. Then tap **Install**.
 4. **Check it installed:** on any page in Safari, tap the extensions button › **Userscripts**. *Instaclean* should be in the script list and switched on (the folder button there shows all your installed scripts).
-5. **Open instagram.com in a normal Safari tab** and log in. Reels should be gone, and a ⚙️ button appears in the bottom right corner. If Safari asks whether Userscripts can access instagram.com, tap **Always Allow on This Website**, then reload.
+5. **Open instagram.com in a normal Safari tab** and log in. Reels should be gone, and a ⚙️ button replaces Reels in the bottom bar. If Safari asks whether Userscripts can access instagram.com, tap **Always Allow on This Website**, then reload.
 
 ### Not working?
 
@@ -62,9 +63,11 @@ Instagram's desktop layout is different from its phone layout, so a few things m
 
 ## Settings
 
-Tap the ⚙️ button to open settings. Changes apply instantly and are saved in your browser.
+Tap the ⚙️ button in the bottom bar (or the "Home feed is off ⚙️" message) to open settings. Changes apply instantly and are saved in your browser.
 
-Hid the ⚙️ button and want it back? Go to **instagram.com/#instaclean**.
+On layouts without a bottom bar (like desktop), the ⚙️ button floats in the corner instead.
+
+You can also open settings anytime by going to **instagram.com/#instaclean**.
 
 ## Updates
 
