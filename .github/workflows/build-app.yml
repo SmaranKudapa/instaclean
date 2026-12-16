@@ -1,0 +1,80 @@
+name: Build iPhone app
+
+# Builds Instaclean.ipa on GitHub's free Mac runners whenever the app or the
+# script changes, then publishes it (plus the SideStore/AltStore source file)
+# as a GitHub Release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "instaclean.user.js"
+      - ".github/workflows/build-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-app
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick version
+        run: |
+          BASE=$(tr -d ' \n' < app/VERSION)
+          echo "APP_VERSION=${BASE}.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Bundle the current script
+        run: cp instaclean.user.js app/Resources/instaclean.user.js
+
+      - name: Generate Xcode project
+        working-directory: app
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: app
+        run: |
+          xcodebuild \
+            -project Instaclean.xcodeproj \
+            -target Instaclean \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT="$PWD/build" \
+            MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 80
+          test -d build/Release-iphoneos/Instaclean.app
+
+      - name: Package .ipa
+        run: |
+          mkdir -p out/Payload
+          cp -R app/build/Release-iphoneos/Instaclean.app out/Payload/
+          (cd out && zip -qry Instaclean.ipa Payload)
+          ls -l out/Instaclean.ipa
+
+      - name: Write SideStore/AltStore source
+        run: |
+          TAG="app-v${APP_VERSION}"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Instaclean.ipa"
+          python3 app/scripts/make_source.py "$APP_VERSION" "$BUILD_NUMBER" out/Instaclean.ipa "$URL" > out/source.json
+          echo "TAG=${TAG}" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" out/Instaclean.ipa out/source.json \
+            --title "Instaclean app ${APP_VERSION}" \
+            --notes "Install with SideStore, AltStore or Sideloadly. See the README for steps. If you added the Instaclean source in SideStore/AltStore, this update shows up there automatically." \
+            --latest
