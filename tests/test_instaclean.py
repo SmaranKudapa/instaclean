@@ -203,6 +203,46 @@ with sync_playwright() as p:
     page.wait_for_timeout(900)
     check("pushState to /reels/ redirects home", page.url == "https://www.instagram.com/")
 
+    # --- no flash when switching tabs (checked in the very next frame) ---------
+    set_settings(page, {"hideFeed": True})
+    page.goto("https://www.instagram.com/direct/inbox/")
+    page.wait_for_timeout(400)
+    first_frame = page.evaluate("""() => new Promise(resolve => {
+        history.pushState({}, '', '/explore/');
+        const main = document.querySelector('main');
+        main.innerHTML = '<input type="search"><div id="g2"><div><a id="tile-p" href="/p/9/">p</a><a id="tile-r" href="/reel/8/">r</a></div></div>';
+        requestAnimationFrame(() => {
+          const shown = id => getComputedStyle(document.getElementById(id)).display !== 'none'
+              && !document.getElementById(id).closest('[data-ic-hide~="explore"]');
+          resolve({p: shown('tile-p'), r: shown('tile-r'), page: document.documentElement.getAttribute('data-ic-page')});
+        });
+    })""")
+    check("tab switch to Search: page type updated before paint", first_frame["page"] == "explore")
+    check("tab switch to Search: grid never painted", not first_frame["p"] and not first_frame["r"])
+    first_frame = page.evaluate("""() => new Promise(resolve => {
+        history.pushState({}, '', '/');
+        const main = document.querySelector('main');
+        main.innerHTML = '<div><div id="f2"><article id="a1"><header><a href="/x/">x</a></header><a href="/p/1/">1</a></article><article id="a2"><a href="/reel/2/">r</a></article></div></div>';
+        requestAnimationFrame(() => resolve({
+          a1: getComputedStyle(document.getElementById('a1')).display,
+          a2: getComputedStyle(document.getElementById('a2')).display}));
+    })""")
+    check("tab switch to Home (feed off): posts never painted", first_frame["a1"] == "none" and first_frame["a2"] == "none")
+    set_settings(page, {})
+    page.goto("https://www.instagram.com/direct/inbox/")
+    page.wait_for_timeout(400)
+    first_frame = page.evaluate("""() => new Promise(resolve => {
+        history.pushState({}, '', '/');
+        const main = document.querySelector('main');
+        main.innerHTML = '<div><div><article id="b1"><header><a href="/x/">x</a></header><a href="/p/1/">1</a></article><article id="b2"><a href="/reel/2/">r</a></article></div></div>';
+        requestAnimationFrame(() => resolve({
+          b1: getComputedStyle(document.getElementById('b1')).display,
+          b2: getComputedStyle(document.getElementById('b2')).display}));
+    })""")
+    check("tab switch to Home: Reel post never painted", first_frame["b2"] == "none")
+    check("tab switch to Home: normal post shown", first_frame["b1"] != "none")
+    set_settings(page, {"hideStories": True})
+
     # --- explore / search ---------------------------------------------------------
     page.goto("https://www.instagram.com/explore/")
     page.wait_for_timeout(500)

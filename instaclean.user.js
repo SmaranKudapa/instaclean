@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Instaclean
 // @namespace    https://github.com/SmaranKudapa/Instaclean
-// @version      1.2.1
+// @version      1.2.2
 // @description  Instagram without Reels. Keeps your feed, DMs, profiles and account search. Stories, Explore and the home feed can be switched on or off.
 // @author       Smaran Kudapa
 // @license      MIT
@@ -23,7 +23,7 @@
   if (window.__instaclean) return;
   window.__instaclean = true;
 
-  const VERSION = "1.2.1";
+  const VERSION = "1.2.2";
   const REPO_URL = "https://github.com/SmaranKudapa/Instaclean";
   const STORAGE_KEY = "instaclean:settings";
 
@@ -91,9 +91,17 @@ html[data-ic-suggested="on"][data-ic-page="home"] [data-ic-cutoff] ~ *,
   display: none !important;
 }
 
-/* Safety net that works before the script's first scan. */
+/* Safety nets: these apply the instant Instagram adds something to the page,
+   before the script has even looked at it, so nothing flashes. */
 html[data-ic-reels="on"] a[href="/reels/"],
-html[data-ic-reels="on"] a[href^="/reels/"] {
+html[data-ic-reels="on"] a[href^="/reels/"],
+html[data-ic-reels="on"] article:has(a[href*="/reel/"]),
+html[data-ic-reels="on"] li:has(> a[href*="/reel/"]),
+html[data-ic-explore="on"][data-ic-page="explore"] main a[href^="/p/"],
+html[data-ic-explore="on"][data-ic-page="explore"] main a[href*="/reel/"],
+html[data-ic-feed="on"][data-ic-page="home"] main article,
+html[data-ic-stories="on"] [data-ic-tray] [aria-label^="Story by" i],
+html[data-ic-suggested="on"][data-ic-page="home"] article:has(header [aria-label="Follow" i]) {
   display: none !important;
 }
 
@@ -496,6 +504,8 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
 
   // The row that holds story bubbles (a list or a sideways-scrolling box).
   function storyRow(el) {
+    const known = el.closest("[data-ic-tray]");
+    if (known) return known;
     let node = el;
     for (let i = 0; i < 8 && node.parentElement; i++) {
       node = node.parentElement;
@@ -1091,7 +1101,14 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
         toast(pending);
       }
     } catch (_) {}
-    new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true });
+    // Runs as a microtask right after Instagram changes the page, which is
+    // before the browser paints, so nothing hidden is ever shown, even for
+    // a frame (e.g. when switching back to Home or Search from another tab).
+    new MutationObserver(() => {
+      checkLocation();
+      scanQueued = false;
+      scan();
+    }).observe(document.body, { childList: true, subtree: true });
   }
 
   if (document.body) start();
