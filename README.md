@@ -50,6 +50,8 @@ You need Safari and the free [Userscripts](https://apps.apple.com/app/userscript
 
    This matters: Safari extensions don't run inside Home Screen web apps, so with the toggle on, Instaclean won't load. With it off, the icon opens Instagram in a Safari tab where Instaclean works.
 
+**Seeing an "Open in the Instagram app" banner at the top?** Your iPhone adds it because the Instagram app is installed, and no website or extension can remove it. To get rid of it, delete the Instagram app. You can still post, DM and view stories through Instaclean in Safari, but you won't get push notifications.
+
 **Want a custom icon?** Use the Shortcuts app instead: new shortcut › *Open URLs* › `https://www.instagram.com/` › Add to Home Screen, then pick any icon and name.
 
 **Optional, if you keep the real Instagram app for notifications:** Shortcuts › Automation › *App* › Instagram › *Is Opened* › run a shortcut that opens `https://www.instagram.com/` in Safari. Opening the app then bounces you to the Reels-free version.
