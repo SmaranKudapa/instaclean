@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Instaclean
 // @namespace    https://github.com/SmaranKudapa/Instaclean
-// @version      1.2.0
+// @version      1.2.1
 // @description  Instagram without Reels. Keeps your feed, DMs, profiles and account search. Stories, Explore and the home feed can be switched on or off.
 // @author       Smaran Kudapa
 // @license      MIT
@@ -23,7 +23,7 @@
   if (window.__instaclean) return;
   window.__instaclean = true;
 
-  const VERSION = "1.2.0";
+  const VERSION = "1.2.1";
   const REPO_URL = "https://github.com/SmaranKudapa/Instaclean";
   const STORAGE_KEY = "instaclean:settings";
 
@@ -110,7 +110,7 @@ html[data-ic-reels="on"] a[href^="/reels/"] {
 }
 #instaclean-navgear svg { width: 26px; height: 26px; display: block; }
 html[data-ic-navgear="on"] #instaclean-gear { display: none !important; }
-html[data-ic-navgear="on"] #instaclean-panel .ic-foot button { display: none; }
+html[data-ic-navgear="on"] #instaclean-panel .ic-foot button:not(.ic-debug) { display: none; }
 html[data-ic-navgear="on"] #instaclean-panel {
   left: 50%;
   right: auto;
@@ -507,30 +507,73 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
     return null;
   }
 
-  // One bubble in that row: the row's child that contains `el`.
-  function storyBubble(el, row) {
-    if (!row) return el.closest("li, [role='menuitem'], [role='listitem']") || soleWrapper(el, 3);
-    let node = el;
-    while (node.parentElement && node.parentElement !== row) node = node.parentElement;
-    return node;
+  // Leaf-ish elements whose text is your own bubble's label.
+  function ownLabelNodes(scope) {
+    const out = [];
+    for (const n of scope.querySelectorAll("span, div, button")) {
+      if (n.children.length > 1) continue;
+      if (/^(your story|add to story)$/i.test((n.textContent || "").trim()) && !n.closest("article")) out.push(n);
+    }
+    return out;
+  }
+
+  function commonAncestor(nodes) {
+    if (!nodes.length) return null;
+    let anc = nodes[0];
+    for (const n of nodes.slice(1)) {
+      while (anc && !anc.contains(n)) anc = anc.parentElement;
+    }
+    return anc;
+  }
+
+  // The element whose children are the individual bubbles.
+  function bubbleList(row, items) {
+    let list = row;
+    // Skip wrappers that hold only one child (scroller > inner > list).
+    while (list.children.length === 1 && list.firstElementChild.children.length > 0) {
+      list = list.firstElementChild;
+    }
+    // With two or more bubbles found, their closest shared parent is the list.
+    if (items.length >= 2) {
+      const lca = commonAncestor(items);
+      if (lca && list.contains(lca) && lca !== list && !items.includes(lca)) list = lca;
+    }
+    return list;
   }
 
   function scanStories(root) {
-    for (const el of root.querySelectorAll(STORY_ITEM_SELECTOR)) {
-      // Story rings on feed-post avatars: the post stays, the link is blocked.
-      if (el.closest("article")) continue;
+    const candidates = Array.from(root.querySelectorAll(STORY_ITEM_SELECTOR))
+      .concat(ownLabelNodes(root))
+      .filter((el) => !el.closest("article"));
+
+    // Group the bubbles by the row they sit in.
+    const rows = new Map();
+    for (const el of candidates) {
       const row = storyRow(el);
-      if (row) row.setAttribute("data-ic-tray", "1");
-      // Every bubble in the row is checked on each pass, because Instagram
-      // adds bubbles as you scroll and re-renders the row now and then.
-      const bubbles = row ? Array.from(row.children) : [storyBubble(el, null)];
-      for (const bubble of bubbles) {
+      if (!row) {
+        if (!isOwnStory(el)) {
+          tag(el.closest("li, [role='menuitem'], [role='listitem']") || soleWrapper(el, 3), "stories");
+        }
+        continue;
+      }
+      if (!rows.has(row)) rows.set(row, []);
+      rows.get(row).push(el);
+    }
+
+    for (const [row, items] of rows) {
+      row.setAttribute("data-ic-tray", "1");
+      const list = bubbleList(row, items);
+      // Every bubble is checked on each pass, because Instagram adds bubbles
+      // as you scroll sideways and re-renders the row now and then.
+      for (const bubble of list.children) {
         if (bubble.id && bubble.id.startsWith("instaclean")) continue;
         const own = isOwnStory(bubble);
-        const tags = (bubble.getAttribute("data-ic-hide") || "").split(/\s+/);
-        if (own && tags.includes("stories")) {
-          bubble.setAttribute("data-ic-hide", tags.filter((t) => t && t !== "stories").join(" "));
-        } else if (!own) {
+        const tags = (bubble.getAttribute("data-ic-hide") || "").split(/\s+/).filter(Boolean);
+        if (own) {
+          if (tags.includes("stories")) {
+            bubble.setAttribute("data-ic-hide", tags.filter((t) => t !== "stories").join(" "));
+          }
+        } else {
           tag(bubble, "stories");
         }
       }
@@ -811,7 +854,12 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
       toast("Open settings again: instagram.com/#instaclean");
     });
     const repo = el("a", { href: REPO_URL, target: "_blank", rel: "noopener", text: "v" + VERSION + " · GitHub" });
-    panel.appendChild(el("div", { class: "ic-foot" }, [repo, hideGear]));
+    const debug = el("button", { class: "ic-debug", text: "Copy debug info" });
+    debug.addEventListener("click", (e) => {
+      e.stopPropagation();
+      copyDebugInfo();
+    });
+    panel.appendChild(el("div", { class: "ic-foot" }, [repo, debug, hideGear]));
     return panel;
   }
 
@@ -861,6 +909,81 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
     // A newly blocked page should not stay open.
     lastPath = null;
     checkLocation();
+  }
+
+  // A text outline of the page structure (no post content, usernames hidden)
+  // that people can paste into a bug report when Instagram's layout changes.
+  function outline(node, depth, maxDepth, lines) {
+    if (!node || depth > maxDepth || lines.length > 400) return;
+    const KEEP = /^(stories|highlights|explore|tags|locations|search|keyword|direct|inbox|reels?|p|tv|accounts)$/i;
+    const anon = (v) =>
+      v
+        .replace(/^(https?:\/\/[^/]+)?(\/[^?#]*)?.*$/, (all, host, path) =>
+          all.startsWith("/") || host
+            ? (host ? host.replace(/\/\/[^/]+/, "//HOST") : "") +
+              (path || "").split("/").map((seg) => (!seg || KEEP.test(seg) ? seg : "X")).join("/")
+            : all
+        )
+        .replace(/(story by )[^,]+/gi, "$1USER")
+        .replace(/[^\s]+'s (story|profile picture)/gi, "USER's $1");
+    const parts = [node.tagName.toLowerCase()];
+    for (const attr of ["role", "aria-label", "href", "data-ic-hide", "data-ic-tray"]) {
+      const v = node.getAttribute(attr);
+      if (v) parts.push(attr + '="' + anon(v).slice(0, 60) + '"');
+    }
+    const ox = getComputedStyle(node).overflowX;
+    if (ox && ox !== "visible") parts.push("overflowX=" + ox);
+    const ownText = Array.from(node.childNodes)
+      .filter((n) => n.nodeType === 3)
+      .map((n) => n.textContent.trim())
+      .join(" ")
+      .trim();
+    if (ownText) parts.push(/^(your story|add to story)$/i.test(ownText) ? "text=" + ownText : "text=…");
+    if (node.children.length) parts.push("children=" + node.children.length);
+    lines.push("  ".repeat(depth) + parts.join(" "));
+    for (const child of node.children) outline(child, depth + 1, maxDepth, lines);
+  }
+
+  function copyDebugInfo() {
+    const lines = [
+      "Instaclean " + VERSION,
+      "page: " + pageType(location.pathname) + " (" + location.pathname.replace(/^\/[^/]+\/$/, "/USER/") + ")",
+      "ua: " + navigator.userAgent,
+      "settings: " + JSON.stringify(settings),
+      "",
+    ];
+    const first = Array.from(document.querySelectorAll(STORY_ITEM_SELECTOR))
+      .concat(ownLabelNodes(document.body))
+      .find((n) => !n.closest("article"));
+    if (first) {
+      let top = first.closest("[data-ic-tray]") || first;
+      for (let i = 0; i < 2 && top.parentElement && !top.parentElement.matches("main, body"); i++) top = top.parentElement;
+      lines.push("== stories row ==");
+      outline(top, 0, 14, lines);
+    } else {
+      lines.push("== no story elements found ==");
+      const main = document.querySelector("main, [role='main']");
+      if (main) outline(main, 0, 6, lines);
+    }
+    const text = lines.join("\n");
+    const done = () => toast("Debug info copied. Paste it to whoever is helping");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => showDebugText(text));
+    } else {
+      showDebugText(text);
+    }
+  }
+
+  function showDebugText(text) {
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.style.cssText =
+      "position:fixed;inset:10% 5%;z-index:2147483647;width:90%;height:70%;font:11px monospace;";
+    document.body.appendChild(box);
+    box.focus();
+    box.select();
+    box.addEventListener("blur", () => box.remove());
+    toast("Select all and copy, then tap outside");
   }
 
   let toastTimer = null;

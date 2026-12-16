@@ -33,6 +33,8 @@ You need Safari and the free [Userscripts](https://apps.apple.com/app/userscript
 
 ### Not working?
 
+**Something not hidden that should be?** Instagram may have changed its layout. Open settings, tap **Copy debug info**, and paste it into a [new issue](https://github.com/SmaranKudapa/Instaclean/issues). It describes the page's structure only: no posts, and usernames are replaced with placeholders.
+
 **No ⚙️ button means the script isn't running.** Check these in order:
 
 - **Are you in a Home Screen web app?** Extensions don't run there. Test in a normal Safari tab first (see the Home Screen section below). A web app also keeps its own separate login, which is why it can act like a fresh install ("Save login info?" and so on). Delete the icon and add it again with *Open as Web App* off, or use the Shortcuts method.

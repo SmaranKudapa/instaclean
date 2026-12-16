@@ -26,11 +26,11 @@ TOPBAR = """<header id="topbar"><svg aria-label="Instagram"></svg>
 
 HOME = f"""<!doctype html><html><head><meta name="apple-itunes-app" content="app-id=389801252"></head>
 <body>{TOPBAR}<main><div id="col">
-<div id="tray-wrap"><ul id="tray">
-  <li id="bubble-me"><button><canvas></canvas><span>Your story</span></button></li>
-  <li id="bubble-alice"><a href="/stories/alice/" aria-label="Story by alice, not seen">alice</a></li>
-  <li id="bubble-bob"><button aria-label="Story by bob, not seen">bob</button></li>
-</ul></div>
+<div id="tray-wrap" style="overflow-x:auto"><div><div id="tray" style="display:flex">
+  <div id="bubble-me"><div role="button"><canvas></canvas><span>Your story</span></div></div>
+  <div id="bubble-alice"><div role="button" aria-label="Story by alice, not seen"><canvas></canvas><span>alice</span></div></div>
+  <div id="bubble-bob"><a href="/stories/bob/"><span>bob</span></a></div>
+</div></div></div>
 <div id="feed">
   <article id="post-photo"><header><a href="/alice/">alice</a><span>2h</span></header><a href="/alice/"><canvas></canvas></a><a href="/p/ABC/">photo</a>
     <span>caption <a href="/explore/tags/sunset/" id="caption-tag">#sunset</a></span></article>
@@ -108,6 +108,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"]) if CHROME else p.chromium.launch()
     ctx = b.new_context(viewport={"width": 390, "height": 844})
     ctx.route("https://www.instagram.com/**", handler)
+    ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin="https://www.instagram.com")
     ctx.add_init_script(SCRIPT)
     page = ctx.new_page()
     errors = []
@@ -173,11 +174,15 @@ with sync_playwright() as p:
     check("stories off: 'Your story' kept", not hidden(page, "#bubble-me"))
     # Instagram re-renders the row: still consistent on a second pass
     page.evaluate("""() => { const t = document.getElementById('tray');
-        const li = document.createElement('li'); li.id = 'bubble-carl';
+        const li = document.createElement('div'); li.id = 'bubble-carl';
         li.innerHTML = '<a href="/stories/carl/" aria-label="Story by carl">carl</a>'; t.appendChild(li); }""")
     page.wait_for_timeout(200)
     check("stories off: new bubble hidden", hidden(page, "#bubble-carl"))
     check("stories off: 'Your story' still kept", not hidden(page, "#bubble-me"))
+    page.click("#instaclean-panel .ic-debug")
+    page.wait_for_timeout(300)
+    dbg = page.evaluate("navigator.clipboard.readText()")
+    check("debug info copied", "== stories row ==" in dbg and "Story by USER" in dbg and "alice" not in dbg)
     page.evaluate("document.body.dispatchEvent(new MouseEvent('click', {bubbles:true}))")
     check("panel closes on outside tap", not page.locator("#instaclean-panel").is_visible())
 
