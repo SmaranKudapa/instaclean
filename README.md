@@ -19,6 +19,25 @@ Everything can be switched on or off from the ⚙️ button, which takes the Ree
 
 Defaults: Reels hidden, Explore grid hidden, accounts-only search on, Stories and Home feed shown.
 
+## See what it hides
+
+*Illustrations with made-up accounts, not real screenshots. Red dashed boxes are what Instaclean removes.*
+
+### Home
+<img src="docs/images/home.png" alt="Home before and after: Reels post, suggested post, other people's stories and the Reels button are removed" width="640">
+
+### Home feed off (optional)
+<img src="docs/images/home-feed-off.png" alt="With Hide home feed on, Home shows only the stories row and a 'Home feed is off' note" width="640">
+
+### Search
+<img src="docs/images/search.png" alt="Search before and after: hashtag, place and keyword results and the Explore grid are removed; accounts stay" width="640">
+
+### Profiles
+<img src="docs/images/profile.png" alt="Profile before and after: Reels tab, Threads badge and highlights are removed" width="640">
+
+### Settings
+<img src="docs/images/settings.png" alt="The settings menu opened from the gear button in the bottom bar" width="420">
+
 ## Install on iPhone or iPad
 
 You need Safari and the free [Userscripts](https://apps.apple.com/app/userscripts/id1463298887) app (open source, by quoid).
@@ -98,6 +117,7 @@ Instaclean makes no network requests of its own, has no analytics, and never see
 Pull requests are welcome, especially fixes when Instagram changes its layout.
 
 - All the logic is in [`instaclean.user.js`](instaclean.user.js). Hiding works by tagging elements with `data-ic-hide="reels|stories|explore|search"`; CSS hides tagged elements when that setting is on.
+- The README illustrations are generated from [`docs/mockups/build.py`](docs/mockups/build.py) (run it to rebuild them after changes).
 - Tests run the script against mock Instagram pages in headless Chromium:
 
   ```bash
