@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Instaclean
 // @namespace    https://github.com/SmaranKudapa/Instaclean
-// @version      1.1.0
+// @version      1.2.0
 // @description  Instagram without Reels. Keeps your feed, DMs, profiles and account search. Stories, Explore and the home feed can be switched on or off.
 // @author       Smaran Kudapa
 // @license      MIT
@@ -23,7 +23,7 @@
   if (window.__instaclean) return;
   window.__instaclean = true;
 
-  const VERSION = "1.1.0";
+  const VERSION = "1.2.0";
   const REPO_URL = "https://github.com/SmaranKudapa/Instaclean";
   const STORAGE_KEY = "instaclean:settings";
 
@@ -43,7 +43,7 @@
 
   const LABELS = {
     hideReels: ["Hide Reels", "Reels tab, Reels in your feed and Reels links"],
-    hideStories: ["Hide Stories", "Stories row, highlights and story links"],
+    hideStories: ["Hide Stories", "Other people's stories and highlights. Your story stays"],
     hideExplore: ["Hide Explore grid", "Search still works, the grid below it is hidden"],
     hideFeed: ["Hide home feed", "No posts on Home. Stories, DMs, search and profiles still work"],
     hideSuggested: ["Hide suggested posts & ads", "Home only shows posts from people you follow"],
@@ -82,7 +82,12 @@ html[data-ic-search="on"] [data-ic-hide~="search"],
 html[data-ic-explore="on"][data-ic-page="explore"] [data-ic-hide~="explore"],
 html[data-ic-feed="on"][data-ic-page="home"] main article,
 html[data-ic-feed="on"][data-ic-page="home"] [role="main"] article,
-html[data-ic-suggested="on"][data-ic-page="home"] [data-ic-hide~="suggested"] {
+html[data-ic-feed="on"][data-ic-page="home"] [data-ic-hide~="feed"],
+html[data-ic-feed="on"][data-ic-page="home"] [data-ic-cutoff],
+html[data-ic-feed="on"][data-ic-page="home"] [data-ic-cutoff] ~ *,
+html[data-ic-suggested="on"][data-ic-page="home"] [data-ic-hide~="suggested"],
+html[data-ic-suggested="on"][data-ic-page="home"] [data-ic-cutoff] ~ *,
+[data-ic-hide~="threads"] {
   display: none !important;
 }
 
@@ -92,7 +97,26 @@ html[data-ic-reels="on"] a[href^="/reels/"] {
   display: none !important;
 }
 
-#instaclean-feed-note { display: none; }
+#instaclean-feed-note { display: none; cursor: pointer; }
+#instaclean-navgear {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-height: 44px;
+  cursor: pointer;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+#instaclean-navgear svg { width: 26px; height: 26px; display: block; }
+html[data-ic-navgear="on"] #instaclean-gear { display: none !important; }
+html[data-ic-navgear="on"] #instaclean-panel .ic-foot button { display: none; }
+html[data-ic-navgear="on"] #instaclean-panel {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+}
 html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
   display: block;
   margin: 28px 16px;
@@ -103,6 +127,8 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
   color: inherit;
   opacity: 0.7;
   border: 1px solid rgba(127, 127, 127, 0.3);
+  font-size: 16px;
+  font-weight: 600;
 }
 
 #instaclean-gear, #instaclean-panel, #instaclean-toast {
@@ -259,7 +285,7 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
       }
     }
 
-    if (settings.hideStories && /^\/stories(\/|$)/i.test(path)) {
+    if (settings.hideStories && /^\/stories(\/|$)/i.test(path) && !isOwnStoryPath(path)) {
       return { to: "/", why: "Stories are off" };
     }
 
@@ -268,6 +294,41 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
     }
 
     return null;
+  }
+
+  // Your own username, read from the Profile link in Instagram's navigation.
+  // Used so your own story keeps working when Stories are hidden.
+  let myUsername = (function () {
+    try {
+      return localStorage.getItem("instaclean:me") || null;
+    } catch (_) {
+      return null;
+    }
+  })();
+
+  function detectMyUsername() {
+    const navs = document.querySelectorAll("nav, [role='navigation'], [role='tablist']");
+    for (const nav of navs) {
+      for (const a of nav.querySelectorAll("a[href]")) {
+        const m = (a.getAttribute("href") || "").match(/^\/([A-Za-z0-9._]+)\/?$/);
+        if (!m || RESERVED.has(m[1].toLowerCase())) continue;
+        const looksLikeProfile =
+          a.querySelector("img") || /profile/i.test(a.getAttribute("aria-label") || a.textContent || "");
+        if (!looksLikeProfile) continue;
+        if (myUsername !== m[1]) {
+          myUsername = m[1];
+          try {
+            localStorage.setItem("instaclean:me", myUsername);
+          } catch (_) {}
+        }
+        return;
+      }
+    }
+  }
+
+  function isOwnStoryPath(path) {
+    if (!myUsername) return false;
+    return new RegExp("^/stories/" + myUsername.replace(/\./g, "\\.") + "(/|$)", "i").test(path);
   }
 
   function pageType(pathname) {
@@ -314,7 +375,7 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
     if (event.defaultPrevented || event.button > 0) return;
     const target = event.target;
     if (!target || !target.closest) return;
-    if (target.closest("#instaclean-panel, #instaclean-gear")) return;
+    if (target.closest("#instaclean-panel, #instaclean-gear, #instaclean-navgear")) return;
     const a = target.closest("a[href]");
     if (!a) return;
     const path = hrefPath(a);
@@ -411,43 +472,68 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
     }
   }
 
-  // The stories row / highlights row is a horizontal list of story buttons.
-  function storyContainer(el) {
+  const STORY_ITEM_SELECTOR = [
+    'a[href^="/stories/"]',
+    '[aria-label^="Story by" i]',
+    '[aria-label*="\'s story" i]',
+    '[aria-label*="your story" i]',
+    '[aria-label*="add to story" i]',
+    '[aria-label^="Highlight" i]',
+  ].join(", ");
+
+  function isOwnStory(item) {
+    const label = (item.getAttribute("aria-label") || "") + " " + (item.textContent || "");
+    if (/your story|add to (your )?story/i.test(label)) return true;
+    if (item.querySelector('[aria-label*="your story" i], [aria-label*="add to story" i]')) return true;
+    if (myUsername) {
+      for (const a of item.querySelectorAll ? item.querySelectorAll("a[href]") : []) {
+        if (isOwnStoryPath(a.getAttribute("href") || "")) return true;
+      }
+      if (item.matches && item.matches("a[href]") && isOwnStoryPath(item.getAttribute("href") || "")) return true;
+    }
+    return false;
+  }
+
+  // The row that holds story bubbles (a list or a sideways-scrolling box).
+  function storyRow(el) {
     let node = el;
     for (let i = 0; i < 8 && node.parentElement; i++) {
       node = node.parentElement;
-      if (node === document.body || node.matches("main, [role='main'], article, nav, header > section")) {
-        break;
-      }
-      if (node.matches("ul, ol, [role='menu'], [role='list'], [role='listbox']")) {
-        return soleWrapper(node, 3);
-      }
+      if (node === document.body || node.matches("main, [role='main'], article, nav")) break;
+      if (node.matches("ul, ol, [role='menu'], [role='list'], [role='listbox']")) return node;
       const style = window.getComputedStyle(node);
-      const scrollsSideways =
-        (style.overflowX === "auto" || style.overflowX === "scroll") &&
-        node.scrollWidth > node.clientWidth + 4;
-      if (scrollsSideways) return soleWrapper(node, 3);
+      if (style.overflowX === "auto" || style.overflowX === "scroll") return node;
     }
     return null;
   }
 
+  // One bubble in that row: the row's child that contains `el`.
+  function storyBubble(el, row) {
+    if (!row) return el.closest("li, [role='menuitem'], [role='listitem']") || soleWrapper(el, 3);
+    let node = el;
+    while (node.parentElement && node.parentElement !== row) node = node.parentElement;
+    return node;
+  }
+
   function scanStories(root) {
-    const items = root.querySelectorAll(
-      [
-        'a[href^="/stories/"]:not([data-ic-s])',
-        '[aria-label^="Story by" i]:not([data-ic-s])',
-        '[aria-label*="\'s story" i]:not([data-ic-s])',
-        '[aria-label="Your story" i]:not([data-ic-s])',
-        '[aria-label^="Highlight" i]:not([data-ic-s])',
-      ].join(", ")
-    );
-    for (const el of items) {
-      el.setAttribute("data-ic-s", "1");
-      // A story ring on a feed post's avatar: leave the post alone,
-      // the link itself is blocked by the URL rules.
+    for (const el of root.querySelectorAll(STORY_ITEM_SELECTOR)) {
+      // Story rings on feed-post avatars: the post stays, the link is blocked.
       if (el.closest("article")) continue;
-      const box = storyContainer(el);
-      tag(box || el.closest("li") || el, "stories");
+      const row = storyRow(el);
+      if (row) row.setAttribute("data-ic-tray", "1");
+      // Every bubble in the row is checked on each pass, because Instagram
+      // adds bubbles as you scroll and re-renders the row now and then.
+      const bubbles = row ? Array.from(row.children) : [storyBubble(el, null)];
+      for (const bubble of bubbles) {
+        if (bubble.id && bubble.id.startsWith("instaclean")) continue;
+        const own = isOwnStory(bubble);
+        const tags = (bubble.getAttribute("data-ic-hide") || "").split(/\s+/);
+        if (own && tags.includes("stories")) {
+          bubble.setAttribute("data-ic-hide", tags.filter((t) => t && t !== "stories").join(" "));
+        } else if (!own) {
+          tag(bubble, "stories");
+        }
+      }
     }
   }
 
@@ -517,30 +603,134 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
     }
   }
 
-  // A short note so an empty Home page doesn't look broken.
-  function ensureFeedNote() {
+  // "You're all caught up" marks where Instagram switches to suggested posts.
+  const CAUGHT_UP_TEXT = /^(you['’]re all caught up|you have completely caught up|suggested posts)/i;
+
+  // The block (child of the feed list) that holds `el`.
+  function feedBlock(el) {
+    let node = el;
+    while (node.parentElement && !node.parentElement.querySelector("article")) {
+      node = node.parentElement;
+      if (node.matches("main, [role='main'], body")) return null;
+    }
+    return node.parentElement ? node : null;
+  }
+
+  function scanCaughtUp(root) {
     if (pageType(location.pathname) !== "home") return;
     const main = document.querySelector("main, [role='main']");
-    if (!main || main.querySelector("#instaclean-feed-note")) return;
+    if (!main) return;
+    for (const node of main.querySelectorAll("span, h1, h2, h3, h4, div")) {
+      if (node.children.length > 2) continue;
+      const text = (node.textContent || "").trim();
+      if (!text || text.length > 60 || !CAUGHT_UP_TEXT.test(text)) continue;
+      if (node.closest("article, [data-ic-cutoff]")) continue;
+      const block = feedBlock(node);
+      // Everything from this block onward (via CSS "~") is suggested content.
+      if (block) {
+        block.setAttribute("data-ic-cutoff", "1");
+        tag(block, "suggested");
+      }
+    }
+  }
+
+  // With the Home feed off, hide the whole feed column (posts, "caught up",
+  // suggested posts and the loader), keeping the top bar and the stories row.
+  const FEED_KEEP =
+    '[data-ic-tray], #instaclean-feed-note, input, svg[aria-label="Instagram" i], ' +
+    '[aria-label*="notification" i], [aria-label*="new post" i], [aria-label*="direct" i], ' +
+    STORY_ITEM_SELECTOR;
+
+  function scanFeed() {
+    if (pageType(location.pathname) !== "home") return;
+    const main = document.querySelector("main, [role='main']");
+    if (!main) return;
     const firstPost = main.querySelector("article");
-    if (!firstPost || !firstPost.parentElement) return;
-    const note = el("div", {
-      id: "instaclean-feed-note",
-      text: "Home feed is off. Switch it back on with the ⚙️ button.",
+    if (!firstPost) return;
+    const column = highestWithout(firstPost, main, FEED_KEEP);
+    if (column === main) return;
+    if (!column.hasAttribute("data-ic-feedcol")) {
+      column.setAttribute("data-ic-feedcol", "1");
+      tag(column, "feed");
+    }
+    // Note sits right before the feed column, so it shows where posts were.
+    const note = document.getElementById("instaclean-feed-note");
+    if (!note || note.nextElementSibling !== column) {
+      const fresh = note || el("div", { id: "instaclean-feed-note", role: "button", tabindex: "0" });
+      fresh.textContent = "Home feed is off ⚙️";
+      if (!fresh.dataset.bound) {
+        fresh.dataset.bound = "1";
+        fresh.addEventListener("click", (e) => {
+          e.stopPropagation();
+          togglePanel(true);
+        });
+      }
+      if (column.parentElement) column.parentElement.insertBefore(fresh, column);
+    }
+  }
+
+  // The Threads badge/link on profiles.
+  function scanThreads(root) {
+    const items = root.querySelectorAll(
+      'a[href*="threads.net"]:not([data-ic-t]), a[href*="threads.com"]:not([data-ic-t]), ' +
+        'svg[aria-label="Threads" i]:not([data-ic-t])'
+    );
+    for (const item of items) {
+      item.setAttribute("data-ic-t", "1");
+      const target = item.matches("a") ? item : item.closest("a, button, [role='button'], [role='link']") || item;
+      tag(soleWrapper(target, 2), "threads");
+    }
+  }
+
+  // Settings button in the bottom bar, in the slot where Reels was.
+  const NAV_GEAR_ID = "instaclean-navgear";
+
+  function placeNavGear() {
+    if (document.getElementById(NAV_GEAR_ID)?.isConnected) {
+      document.documentElement.setAttribute("data-ic-navgear", "on");
+      return;
+    }
+    let reelsItem = null;
+    for (const a of document.querySelectorAll('a[href="/reels/"], a[href="/reels"]')) {
+      if (a.closest("article")) continue;
+      reelsItem = soleWrapper(a, 4);
+      break;
+    }
+    if (!reelsItem || !reelsItem.parentElement) {
+      document.documentElement.setAttribute("data-ic-navgear", "off");
+      return;
+    }
+    const gear = el("div", {
+      id: NAV_GEAR_ID,
+      role: "button",
+      tabindex: "0",
+      "aria-label": "Instaclean settings",
+      class: reelsItem.getAttribute("class") || "",
     });
-    firstPost.parentElement.insertBefore(note, firstPost);
+    gear.innerHTML = GEAR_SVG;
+    gear.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      togglePanel();
+    });
+    reelsItem.parentElement.insertBefore(gear, reelsItem.nextSibling);
+    document.documentElement.setAttribute("data-ic-navgear", "on");
   }
 
   function scan() {
     scanQueued = false;
     if (!document.body) return;
     const root = document.body;
+    try { detectMyUsername(); } catch (_) {}
     try { scanReels(root); } catch (e) { console.warn("[Instaclean] reels", e); }
     try { scanStories(root); } catch (e) { console.warn("[Instaclean] stories", e); }
     try { scanExplore(root); } catch (e) { console.warn("[Instaclean] explore", e); }
     try { scanSearch(root); } catch (e) { console.warn("[Instaclean] search", e); }
     try { scanSuggested(root); } catch (e) { console.warn("[Instaclean] suggested", e); }
-    try { ensureFeedNote(); } catch (e) { console.warn("[Instaclean] feed note", e); }
+    try { scanCaughtUp(root); } catch (e) { console.warn("[Instaclean] caught up", e); }
+    try { scanFeed(); } catch (e) { console.warn("[Instaclean] feed", e); }
+    try { scanThreads(root); } catch (e) { console.warn("[Instaclean] threads", e); }
+    try { placeNavGear(); } catch (e) { console.warn("[Instaclean] nav gear", e); }
     ensureUI();
   }
 
@@ -749,7 +939,7 @@ html[data-ic-feed="on"][data-ic-page="home"] #instaclean-feed-note {
     "click",
     (e) => {
       const panel = document.getElementById("instaclean-panel");
-      if (panel && panel.getAttribute("data-open") === "true" && !e.target.closest("#instaclean-panel, #instaclean-gear")) {
+      if (panel && panel.getAttribute("data-open") === "true" && !e.target.closest("#instaclean-panel, #instaclean-gear, #instaclean-navgear")) {
         togglePanel(false);
       }
     },
